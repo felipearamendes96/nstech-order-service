@@ -1,0 +1,108 @@
+# Fluxo completo da API, para o REST Client do VS Code ou o Visual Studio 2022 (17.12 ou mais novo).
+# Execute na ordem: as chamadas seguintes usam o token e o pedido das anteriores.
+# O estoque citado considera o banco recém-criado.
+
+@host = http://localhost:8080
+@customerId = 5b0c6f0e-3c53-4a53-9d0f-0a3b7b1f9a10
+@productA = 0a000000-0000-4000-8000-000000000001
+@productB = 0a000000-0000-4000-8000-000000000002
+@productC = 0a000000-0000-4000-8000-000000000003
+@productD = 0a000000-0000-4000-8000-000000000004
+
+### 1. Obter token: 200
+# @name token
+POST {{host}}/auth/token
+Content-Type: application/json
+
+{ "username": "demo", "password": "dev-only-password" }
+
+### 2. Criar pedido com 3 A e 2 B: 201, total 81.00
+# @name order
+POST {{host}}/orders
+Authorization: Bearer {{token.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "customerId": "{{customerId}}",
+  "currency": "BRL",
+  "items": [
+    { "productId": "{{productA}}", "quantity": 3 },
+    { "productId": "{{productB}}", "quantity": 2 }
+  ]
+}
+
+### 3. Consultar: 200
+GET {{host}}/orders/{{order.response.body.$.id}}
+Authorization: Bearer {{token.response.body.$.accessToken}}
+
+### 4. Confirmar: 200, A passa a 7 e B a 3
+POST {{host}}/orders/{{order.response.body.$.id}}/confirm
+Authorization: Bearer {{token.response.body.$.accessToken}}
+
+### 5. Confirmar de novo: 200, sem nova baixa
+POST {{host}}/orders/{{order.response.body.$.id}}/confirm
+Authorization: Bearer {{token.response.body.$.accessToken}}
+
+### 6. Cancelar: 200, A volta a 10 e B a 5
+POST {{host}}/orders/{{order.response.body.$.id}}/cancel
+Authorization: Bearer {{token.response.body.$.accessToken}}
+
+### 7. Cancelar de novo: 200, sem nova devolução
+POST {{host}}/orders/{{order.response.body.$.id}}/cancel
+Authorization: Bearer {{token.response.body.$.accessToken}}
+
+### 8. Listar com filtros: 200
+GET {{host}}/orders?customerId={{customerId}}&status=Canceled&from=2026-01-01T00:00:00Z&page=1&pageSize=10
+Authorization: Bearer {{token.response.body.$.accessToken}}
+
+### Recusa: confirmar pedido cancelado, 409 invalid_transition
+POST {{host}}/orders/{{order.response.body.$.id}}/confirm
+Authorization: Bearer {{token.response.body.$.accessToken}}
+
+### Recusa: credencial errada, 401 invalid_credentials
+POST {{host}}/auth/token
+Content-Type: application/json
+
+{ "username": "demo", "password": "errada" }
+
+### Recusa: sem token, 401 unauthenticated
+GET {{host}}/orders
+
+### Recusa: entrada inválida, 400 invalid_request com todos os campos
+POST {{host}}/orders
+Authorization: Bearer {{token.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "currency": "REAL", "items": [{ "productId": "{{productA}}", "quantity": 0 }] }
+
+### Recusa: pedido inexistente, 404 order_not_found
+GET {{host}}/orders/00000000-0000-4000-8000-000000000000
+Authorization: Bearer {{token.response.body.$.accessToken}}
+
+### Recusa: produto sem estoque, 409 insufficient_stock
+POST {{host}}/orders
+Authorization: Bearer {{token.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "customerId": "{{customerId}}", "currency": "BRL", "items": [{ "productId": "{{productD}}", "quantity": 1 }] }
+
+### Recusa: mais do que o disponível, 409 insufficient_stock
+POST {{host}}/orders
+Authorization: Bearer {{token.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "customerId": "{{customerId}}", "currency": "BRL", "items": [{ "productId": "{{productC}}", "quantity": 2 }] }
+
+### Recusa: produto inexistente, 422 product_not_found
+POST {{host}}/orders
+Authorization: Bearer {{token.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "customerId": "{{customerId}}", "currency": "BRL", "items": [{ "productId": "0a000000-0000-4000-8000-000000000099", "quantity": 1 }] }
+
+### Recusa: moeda diferente da do produto, 422 currency_mismatch
+POST {{host}}/orders
+Authorization: Bearer {{token.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "customerId": "{{customerId}}", "currency": "USD", "items": [{ "productId": "{{productA}}", "quantity": 1 }] }

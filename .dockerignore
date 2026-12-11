@@ -1,0 +1,8 @@
+# A imagem só precisa do código da aplicação e dos arquivos de build da raiz.
+*
+!src/
+!global.json
+!Directory.Build.props
+!Directory.Packages.props
+**/bin
+**/obj

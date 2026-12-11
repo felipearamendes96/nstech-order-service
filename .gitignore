@@ -1,0 +1,15 @@
+# Saída de build e de testes
+bin/
+obj/
+TestResults/
+
+# IDE e sistema operacional
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+.DS_Store
+
+# Configuração local
+.env
